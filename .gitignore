@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+nuget.offline.config
+*.user
+*.suo
+.vs/
+.vscode/

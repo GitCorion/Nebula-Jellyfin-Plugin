@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <title>Nebula</title>
+</head>
+<body>
+    <div id="NebulaConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="NebulaConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">Nebula — Catálogo y Proxy</h2>
+                    </div>
+
+                    <div id="NebulaStatusBox" class="paperList" style="padding: 1em; margin-bottom: 1.5em;">
+                        <strong>Estado actual:</strong>
+                        <div id="NebulaStatusText" style="margin-top: 0.4em; opacity: 0.85;">Cargando estado...</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="StrmOutputPath">Ruta donde escribir los .strm</label>
+                        <input id="StrmOutputPath" name="StrmOutputPath" type="text" is="emby-input" placeholder="/mnt/nebula" />
+                        <div class="fieldDescription">Directorio raíz donde se crearán las carpetas <code>movies/</code> y <code>tvshows/</code>. Si se deja vacío se usa la carpeta de datos del plugin.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="DatabasePath">Ruta de la base de datos SQLite</label>
+                        <input id="DatabasePath" name="DatabasePath" type="text" is="emby-input" placeholder="Automática en DataPath del plugin" />
+                        <div class="fieldDescription">Fichero <code>nebula.db</code>. Déjalo vacío para guardarlo automáticamente en la carpeta interna del plugin en Jellyfin.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="CachePath">Ruta de caché de objetos cifrados (opcional)</label>
+                        <input id="CachePath" name="CachePath" type="text" is="emby-input" placeholder="Automática en DataPath del plugin" />
+                    </div>
+
+                    <h3 style="margin-top: 1.5em;">Credenciales y Proxy integrado</h3>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="RealDebridApiKey">API Key de Real-Debrid</label>
+                        <input id="RealDebridApiKey" name="RealDebridApiKey" type="password" is="emby-input" autocomplete="off" />
+                        <div class="fieldDescription">Token privado de <code>https://real-debrid.com/apitoken</code>.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="FichierApiKey">API Key de 1fichier Premium (opcional)</label>
+                        <input id="FichierApiKey" name="FichierApiKey" type="password" is="emby-input" autocomplete="off" />
+                    </div>
+
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="DeliveryMode">Modo de reproducción</label>
+                        <select is="emby-select" id="DeliveryMode" name="DeliveryMode" class="emby-select-withcolor emby-select">
+                            <option value="stream">Stream Proxy por Jellyfin (recomendado: 1 sola IP hacia Real-Debrid)</option>
+                            <option value="redirect">Redirección HTTP 302 al CDN (requiere URL de servidor accesible desde el cliente)</option>
+                        </select>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ResolverOrder">Orden de resolvers</label>
+                        <input id="ResolverOrder" name="ResolverOrder" type="text" is="emby-input" placeholder="rd,fichier" />
+                        <div class="fieldDescription">Separados por coma: <code>rd,fichier</code> o <code>fichier,rd</code>.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ServerBaseUrl">URL base del servidor para los .strm (opcional)</label>
+                        <input id="ServerBaseUrl" name="ServerBaseUrl" type="text" is="emby-input" placeholder="Vacío = http://127.0.0.1:&lt;puerto Jellyfin&gt;" />
+                        <div class="fieldDescription">En modo Stream Proxy suele bastar dejarlo vacío. En modo Redirección 302 o si tus clientes abren la URL directo, indica la URL LAN/pública de este Jellyfin (ej. <code>http://192.168.1.50:8096</code>).</div>
+                    </div>
+
+                    <h3 style="margin-top: 1.5em;">Exportación .strm y Sincronización</h3>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="PreferredQuality">Versión preferida (archivo principal sin sufijo)</label>
+                        <input id="PreferredQuality" name="PreferredQuality" type="text" is="emby-input" placeholder="1080p ESP" />
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="QualityFilter">Filtro de calidad exacta (opcional)</label>
+                        <input id="QualityFilter" name="QualityFilter" type="text" is="emby-input" placeholder="Ej. 1080p (vacío = todas)" />
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="AudioFilter">Filtro de idioma/audio (opcional, coma = OR)</label>
+                        <input id="AudioFilter" name="AudioFilter" type="text" is="emby-input" placeholder="Ej. ESP,LAT (vacío = todos)" />
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxMirrors">Máximo de mirrors por .strm (0 = sin límite)</label>
+                        <input id="MaxMirrors" name="MaxMirrors" type="number" min="0" max="50" is="emby-input" />
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="FichierMinIntervalSeconds">Intervalo mínimo entre llamadas a 1fichier (segundos)</label>
+                        <input id="FichierMinIntervalSeconds" name="FichierMinIntervalSeconds" type="number" min="1" max="120" is="emby-input" />
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="RefreshLibraryAfterSync" name="RefreshLibraryAfterSync" type="checkbox" is="emby-checkbox" />
+                            <span>Escanear bibliotecas de Jellyfin automáticamente tras sincronizar</span>
+                        </label>
+                    </div>
+
+                    <details style="margin-top: 1em; margin-bottom: 1.5em;">
+                        <summary style="cursor: pointer; font-weight: bold;">Opciones avanzadas de catálogo</summary>
+                        <div style="margin-top: 1em;">
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="MirrorUrls">Mirrors iniciales del catálogo</label>
+                                <input id="MirrorUrls" name="MirrorUrls" type="text" is="emby-input" />
+                            </div>
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="KeyUrls">URLs de key.json firmada</label>
+                                <input id="KeyUrls" name="KeyUrls" type="text" is="emby-input" />
+                            </div>
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="DailyCodeOverride">Código diario manual (opcional)</label>
+                                <input id="DailyCodeOverride" name="DailyCodeOverride" type="text" is="emby-input" placeholder="Vacío = automático desde key.json" />
+                            </div>
+                        </div>
+                    </details>
+
+                    <div style="display: flex; gap: 1em; flex-wrap: wrap;">
+                        <button is="emby-button" type="submit" class="raised button-submit block">
+                            <span>Guardar configuración</span>
+                        </button>
+                        <button is="emby-button" type="button" id="NebulaSyncNowBtn" class="raised block">
+                            <span>Sincronizar catálogo ahora</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                const pluginId = '7d5b2e44-2b4d-4d6e-9f1a-8c34c910a201';
+                const page = document.querySelector('#NebulaConfigPage');
+
+                function loadStatus() {
+                    const statusEl = page.querySelector('#NebulaStatusText');
+                    ApiClient.fetch({
+                        url: ApiClient.getUrl('Nebula/Config'),
+                        type: 'GET',
+                        dataType: 'json'
+                    }).then(function (info) {
+                        const counts = info.catalogCounts || {};
+                        statusEl.innerHTML =
+                            'Resolvers activos: <b>' + (info.resolvers ? info.resolvers.join(', ') : '-') + '</b> | ' +
+                            'Modo: <b>' + (info.deliveryMode || 'stream') + '</b><br/>' +
+                            'Películas: <b>' + (counts.movies ?? 0) + '</b> (' + (counts.movieLinks ?? 0) + ' enlaces) | ' +
+                            'Series: <b>' + (counts.series ?? 0) + '</b> (' + (counts.episodeLinks ?? 0) + ' enlaces)<br/>' +
+                            'BD: <code>' + (info.databasePath || '-') + '</code><br/>' +
+                            'STRM: <code>' + (info.strmOutputPath || '-') + '</code>';
+                    }).catch(function () {
+                        statusEl.textContent = 'No se pudo consultar el estado del servicio Nebula.';
+                    });
+                }
+
+                function loadConfig() {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        page.querySelector('#StrmOutputPath').value = config.StrmOutputPath || '';
+                        page.querySelector('#DatabasePath').value = config.DatabasePath || '';
+                        page.querySelector('#CachePath').value = config.CachePath || '';
+                        page.querySelector('#RealDebridApiKey').value = config.RealDebridApiKey || '';
+                        page.querySelector('#FichierApiKey').value = config.FichierApiKey || '';
+                        page.querySelector('#DeliveryMode').value = config.DeliveryMode || 'stream';
+                        page.querySelector('#ResolverOrder').value = config.ResolverOrder || 'rd,fichier';
+                        page.querySelector('#ServerBaseUrl').value = config.ServerBaseUrl || '';
+                        page.querySelector('#PreferredQuality').value = config.PreferredQuality || '1080p ESP';
+                        page.querySelector('#QualityFilter').value = config.QualityFilter || '';
+                        page.querySelector('#AudioFilter').value = config.AudioFilter || '';
+                        page.querySelector('#MaxMirrors').value = config.MaxMirrors ?? 8;
+                        page.querySelector('#FichierMinIntervalSeconds').value = config.FichierMinIntervalSeconds ?? 8;
+                        page.querySelector('#RefreshLibraryAfterSync').checked = config.RefreshLibraryAfterSync !== false;
+                        page.querySelector('#MirrorUrls').value = config.MirrorUrls || '';
+                        page.querySelector('#KeyUrls').value = config.KeyUrls || '';
+                        page.querySelector('#DailyCodeOverride').value = config.DailyCodeOverride || '';
+                        Dashboard.hideLoadingMsg();
+                        loadStatus();
+                    });
+                }
+
+                page.addEventListener('pageshow', loadConfig);
+
+                page.querySelector('#NebulaConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.StrmOutputPath = page.querySelector('#StrmOutputPath').value.trim();
+                        config.DatabasePath = page.querySelector('#DatabasePath').value.trim();
+                        config.CachePath = page.querySelector('#CachePath').value.trim();
+                        config.RealDebridApiKey = page.querySelector('#RealDebridApiKey').value.trim();
+                        config.FichierApiKey = page.querySelector('#FichierApiKey').value.trim();
+                        config.DeliveryMode = page.querySelector('#DeliveryMode').value;
+                        config.ResolverOrder = page.querySelector('#ResolverOrder').value.trim() || 'rd,fichier';
+                        config.ServerBaseUrl = page.querySelector('#ServerBaseUrl').value.trim();
+                        config.PreferredQuality = page.querySelector('#PreferredQuality').value.trim() || '1080p ESP';
+                        config.QualityFilter = page.querySelector('#QualityFilter').value.trim();
+                        config.AudioFilter = page.querySelector('#AudioFilter').value.trim();
+                        config.MaxMirrors = parseInt(page.querySelector('#MaxMirrors').value, 10) || 0;
+                        config.FichierMinIntervalSeconds = parseInt(page.querySelector('#FichierMinIntervalSeconds').value, 10) || 8;
+                        config.RefreshLibraryAfterSync = page.querySelector('#RefreshLibraryAfterSync').checked;
+                        config.MirrorUrls = page.querySelector('#MirrorUrls').value.trim();
+                        config.KeyUrls = page.querySelector('#KeyUrls').value.trim();
+                        config.DailyCodeOverride = page.querySelector('#DailyCodeOverride').value.trim();
+
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                            loadStatus();
+                        });
+                    });
+                    return false;
+                });
+
+                page.querySelector('#NebulaSyncNowBtn').addEventListener('click', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.fetch({
+                        url: ApiClient.getUrl('Nebula/Sync'),
+                        type: 'POST',
+                        dataType: 'json'
+                    }).then(function (res) {
+                        Dashboard.hideLoadingMsg();
+                        Dashboard.alert({
+                            title: 'Nebula',
+                            message: res && res.message ? res.message : 'Sincronización completada.'
+                        });
+                        loadStatus();
+                    }).catch(function (err) {
+                        Dashboard.hideLoadingMsg();
+                        Dashboard.alert({
+                            title: 'Error de sincronización',
+                            message: err && err.statusText ? err.statusText : 'Revisa los logs de Jellyfin.'
+                        });
+                    });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

@@ -1,0 +1,12 @@
+---
+name: "Nebula"
+guid: "7d5b2e44-2b4d-4d6e-9f1a-8c34c910a201"
+version: "1.0.0.0"
+targetAbi: "12.4.0.0"
+framework: "net10.0"
+overview: "Catálogo Nebula integrado para Jellyfin con exportación .strm y proxy Real-Debrid / 1fichier."
+description: "Sincroniza el catálogo cifrado Nebula, exporta archivos .strm incrementales y resuelve enlaces con Real-Debrid y 1fichier directamente desde Jellyfin."
+category: "General"
+owner: "nebula"
+artifacts:
+  - "Nebula.Jellyfin.Plugin.dll"

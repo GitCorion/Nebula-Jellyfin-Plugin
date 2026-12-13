@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <JellyfinBinDir Condition="'$(JellyfinBinDir)' == '' and Exists('/usr/lib/jellyfin/bin/Microsoft.Data.Sqlite.dll')">/usr/lib/jellyfin/bin</JellyfinBinDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2" />
+    <PackageReference Include="Jellyfin.Common" Version="12.4.0" />
+    <PackageReference Include="Jellyfin.Controller" Version="12.4.0" />
+    <PackageReference Include="Jellyfin.Model" Version="12.4.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(JellyfinBinDir)' != ''">
+    <Reference Include="Microsoft.Data.Sqlite">
+      <HintPath>$(JellyfinBinDir)/Microsoft.Data.Sqlite.dll</HintPath>
+    </Reference>
+    <Reference Include="SQLitePCLRaw.core">
+      <HintPath>$(JellyfinBinDir)/SQLitePCLRaw.core.dll</HintPath>
+    </Reference>
+    <Reference Include="SQLitePCLRaw.batteries_v2">
+      <HintPath>$(JellyfinBinDir)/SQLitePCLRaw.batteries_v2.dll</HintPath>
+    </Reference>
+    <Reference Include="SQLitePCLRaw.provider.e_sqlite3">
+      <HintPath>$(JellyfinBinDir)/SQLitePCLRaw.provider.e_sqlite3.dll</HintPath>
+    </Reference>
+    <None Include="$(JellyfinBinDir)/libe_sqlite3.so" CopyToOutputDirectory="PreserveNewest" Link="libe_sqlite3.so" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(JellyfinBinDir)' == ''">
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Nebula.Jellyfin.Plugin\Nebula.Jellyfin.Plugin.csproj" />
+  </ItemGroup>
+
+</Project>

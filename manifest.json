@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "7d5b2e44-2b4d-4d6e-9f1a-8c34c910a201",
+    "name": "Nebula",
+    "overview": "Catálogo Nebula integrado para Jellyfin con exportación .strm y proxy Real-Debrid / 1fichier.",
+    "description": "Sincroniza el catálogo cifrado Nebula, exporta archivos .strm incrementales y resuelve enlaces con Real-Debrid y 1fichier directamente desde Jellyfin.",
+    "owner": "nebula",
+    "category": "General",
+    "versions": []
+  }
+]
