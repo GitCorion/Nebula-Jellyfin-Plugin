@@ -36,6 +36,7 @@ cat > "$DIST_DIR/manifest.json" <<EOF
     "description": "Sincroniza el catálogo cifrado Nebula, exporta archivos .strm incrementales y resuelve enlaces con Real-Debrid y 1fichier directamente desde Jellyfin.",
     "owner": "Nebula",
     "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/GitCorion/Nebula-Jellyfin-Plugin/main/assets/nebula-logo.png",
     "versions": [
       {
         "version": "${VERSION}",

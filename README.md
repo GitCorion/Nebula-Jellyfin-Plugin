@@ -1,5 +1,7 @@
 # Nebula-Jellyfin-Plugin
 
+<p align="center"><img src="assets/nebula-logo.png" width="420" alt="Nebula Hub"></p>
+
 Plugin nativo de Jellyfin (`12.4+`, `.NET 10`) que integra el catálogo cifrado **Nebula** directamente en Jellyfin, sin depender de Python ni de servicios externos:
 
 - **Sincronización del catálogo**: descarga `key.json` (Ed25519), el manifiesto y los objetos cifrados (`nbx/*`, HMAC-SHA256, AES-128-CTR, `zlib`) y genera la base SQLite compatible.

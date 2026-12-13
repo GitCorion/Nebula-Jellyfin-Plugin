@@ -7,6 +7,7 @@ framework: "net10.0"
 overview: "Catálogo Nebula integrado para Jellyfin con exportación .strm y proxy Real-Debrid / 1fichier."
 description: "Sincroniza el catálogo cifrado Nebula, exporta archivos .strm incrementales y resuelve enlaces con Real-Debrid y 1fichier directamente desde Jellyfin."
 category: "General"
+imageUrl: "https://raw.githubusercontent.com/GitCorion/Nebula-Jellyfin-Plugin/main/assets/nebula-logo.png"
 owner: "nebula"
 artifacts:
   - "Nebula.Jellyfin.Plugin.dll"
