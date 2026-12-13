@@ -440,7 +440,7 @@ public sealed partial class NebulaCatalogSyncService
                 GetLongProp(body, "v"),
                 GetLongProp(body, "g"),
                 GetLongProp(body, "c"),
-                body.TryGetProperty("at", out var atEl) ? (atEl.GetString() ?? string.Empty) : string.Empty,
+                GetScalarProp(body, "at"),
                 dataEnc,
                 dataMac,
                 schema,
@@ -956,6 +956,16 @@ public sealed partial class NebulaCatalogSyncService
 
     private static long GetLongProp(JsonElement el, string prop)
         => el.TryGetProperty(prop, out var v) && v.TryGetInt64(out var parsed) ? parsed : 0;
+
+    private static string GetScalarProp(JsonElement el, string prop)
+    {
+        if (!el.TryGetProperty(prop, out var v) || v.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return string.Empty;
+        }
+
+        return v.ValueKind == JsonValueKind.String ? (v.GetString() ?? string.Empty) : v.GetRawText();
+    }
 
     private static long GetLongMeta(Dictionary<string, string> meta, string key)
         => meta.TryGetValue(key, out var val) && long.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)

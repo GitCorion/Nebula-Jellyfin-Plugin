@@ -90,8 +90,9 @@ public static partial class NebulaMapping
         var moviesTable = QuoteIdent(tableNames[1]);
         var episodesTable = QuoteIdent(tableNames[2]);
 
-        CreateCompatTables(conn);
-        ExecuteNonQuery(conn, "DELETE FROM pelis; DELETE FROM series; DELETE FROM enlaces_pelis; DELETE FROM enlaces_series; DELETE FROM version;");
+        using var tx = conn.BeginTransaction();
+        CreateCompatTables(conn, tx);
+        ExecuteNonQuery(conn, "DELETE FROM pelis; DELETE FROM series; DELETE FROM enlaces_pelis; DELETE FROM enlaces_series; DELETE FROM version;", tx);
 
         var now = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
@@ -100,13 +101,16 @@ public static partial class NebulaMapping
 
         using (var selectTitles = conn.CreateCommand())
         {
+            selectTitles.Transaction = tx;
             selectTitles.CommandText = $"SELECT * FROM {titlesTable}";
             using var insertMovie = conn.CreateCommand();
+            insertMovie.Transaction = tx;
             insertMovie.CommandText =
                 "INSERT OR REPLACE INTO pelis (tmdb,titulo,plot,poster,fondo,categoria,genero,coleccion,duration,updated,mpaa,fecha,trailer,clearlogo,rating) " +
                 "VALUES ($tmdb,$titulo,$plot,$poster,$fondo,$categoria,$genero,$coleccion,$duration,$updated,'',$fecha,'','',$rating)";
 
             using var insertSeries = conn.CreateCommand();
+            insertSeries.Transaction = tx;
             insertSeries.CommandText =
                 "INSERT OR REPLACE INTO series (tmdb,titulo,plot,poster,fondo,categoria,genero,updated,mpaa,fecha,trailer,clearlogo,rating) " +
                 "VALUES ($tmdb,$titulo,$plot,$poster,$fondo,$categoria,$genero,$updated,'',$fecha,'','',$rating)";
@@ -191,8 +195,10 @@ public static partial class NebulaMapping
 
         using (var selectMovies = conn.CreateCommand())
         {
+            selectMovies.Transaction = tx;
             selectMovies.CommandText = $"SELECT * FROM {moviesTable}";
             using var insertLink = conn.CreateCommand();
+            insertLink.Transaction = tx;
             insertLink.CommandText =
                 "INSERT OR REPLACE INTO enlaces_pelis (link,tmdb,calidad,audio,info,updated) " +
                 "VALUES ($link,$tmdb,$calidad,$audio,$info,$updated)";
@@ -237,8 +243,10 @@ public static partial class NebulaMapping
 
         using (var selectEps = conn.CreateCommand())
         {
+            selectEps.Transaction = tx;
             selectEps.CommandText = $"SELECT * FROM {episodesTable}";
             using var insertLink = conn.CreateCommand();
+            insertLink.Transaction = tx;
             insertLink.CommandText =
                 "INSERT OR REPLACE INTO enlaces_series (link,tmdb,temporada,episodio,calidad,audio,info,updated) " +
                 "VALUES ($link,$tmdb,$temporada,$episodio,$calidad,$audio,$info,$updated)";
@@ -289,12 +297,15 @@ public static partial class NebulaMapping
         ExecuteNonQuery(
             conn,
             "INSERT INTO version (version,version_addon,mensaje_inicial,mensaje_update,notificacion_update,video_intro,extra) " +
-            "VALUES (1, 1, 'Nebula', '', '', '', '')");
+            "VALUES (1, 1, 'Nebula', '', '', '', '')",
+            tx);
+
+        tx.Commit();
 
         return new CatalogCounts(movieCount, seriesCount, movieLinks, episodeLinks, skipped);
     }
 
-    private static void CreateCompatTables(SqliteConnection conn)
+    private static void CreateCompatTables(SqliteConnection conn, SqliteTransaction? tx = null)
     {
         ExecuteNonQuery(conn, """
             CREATE TABLE IF NOT EXISTS pelis (
@@ -364,7 +375,7 @@ public static partial class NebulaMapping
             CREATE INDEX IF NOT EXISTS idx_enlaces_series_temporadas ON enlaces_series(tmdb, temporada, episodio);
             CREATE INDEX IF NOT EXISTS idx_pelis ON pelis(titulo);
             CREATE INDEX IF NOT EXISTS idx_series ON series(titulo);
-            """);
+            """, tx);
     }
 
     public static string FormatQuality(string? rawQuality, int hdr, int remux)
@@ -645,9 +656,10 @@ public static partial class NebulaMapping
             : fallback;
     }
 
-    private static void ExecuteNonQuery(SqliteConnection conn, string sql)
+    private static void ExecuteNonQuery(SqliteConnection conn, string sql, SqliteTransaction? tx = null)
     {
         using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = sql;
         cmd.ExecuteNonQuery();
     }

@@ -112,26 +112,36 @@ public sealed class NebulaController : ControllerBase
         var plugin = Plugin.Instance;
         if (plugin is null)
         {
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Plugin Nebula no inicializado" });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "plugin_not_ready", message = "Plugin Nebula no inicializado." });
         }
 
-        var cfg = plugin.Configuration;
-        var baseUrl = NebulaSyncScheduledTask.ResolveBaseUrl(cfg.ServerBaseUrl, _applicationHost);
-        var result = await _syncService.SyncAsync(
-            cfg,
-            plugin.ResolveDatabasePath(),
-            plugin.ResolveCachePath(),
-            plugin.ResolveStrmOutputPath(),
-            baseUrl,
-            force: force,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-
-        if (result.Changed && cfg.RefreshLibraryAfterSync)
+        try
         {
-            _libraryManager.QueueLibraryScan();
-        }
+            var cfg = plugin.Configuration;
+            var baseUrl = NebulaSyncScheduledTask.ResolveBaseUrl(cfg.ServerBaseUrl, _applicationHost);
+            var result = await _syncService.SyncAsync(
+                cfg,
+                plugin.ResolveDatabasePath(),
+                plugin.ResolveCachePath(),
+                plugin.ResolveStrmOutputPath(),
+                baseUrl,
+                force: force,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        return Ok(result);
+            if (result.Changed && cfg.RefreshLibraryAfterSync)
+            {
+                _libraryManager.QueueLibraryScan();
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error durante la sincronización manual de Nebula.");
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                new { error = ex.GetType().Name, message = ex.Message });
+        }
     }
 
     [HttpGet("Resolve")]

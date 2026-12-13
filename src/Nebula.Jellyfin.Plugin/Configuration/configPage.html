@@ -227,11 +227,25 @@
                             message: res && res.message ? res.message : 'Sincronización completada.'
                         });
                         loadStatus();
-                    }).catch(function (err) {
+                    }).catch(async function (err) {
                         Dashboard.hideLoadingMsg();
+                        let msg = (err && err.statusText) ? err.statusText : 'Revisa los logs de Jellyfin.';
+                        try {
+                            if (err && typeof err.json === 'function') {
+                                const payload = await err.json();
+                                if (payload && payload.message) {
+                                    msg = payload.message;
+                                }
+                            } else if (err && typeof err.text === 'function') {
+                                const text = await err.text();
+                                if (text) {
+                                    msg = text;
+                                }
+                            }
+                        } catch (_) {}
                         Dashboard.alert({
                             title: 'Error de sincronización',
-                            message: err && err.statusText ? err.statusText : 'Revisa los logs de Jellyfin.'
+                            message: msg
                         });
                     });
                 });
