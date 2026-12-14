@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
@@ -68,11 +69,11 @@ public static partial class NebulaMapping
     private static partial Regex AudioSepRegex();
 
     public sealed record CatalogCounts(
-        int Movies,
-        int Series,
-        int MovieLinks,
-        int EpisodeLinks,
-        int SkippedLinks);
+        [property: JsonPropertyName("movies")] int Movies,
+        [property: JsonPropertyName("series")] int Series,
+        [property: JsonPropertyName("movieLinks")] int MovieLinks,
+        [property: JsonPropertyName("episodeLinks")] int EpisodeLinks,
+        [property: JsonPropertyName("skippedLinks")] int SkippedLinks);
 
     public static string QuoteIdent(string name)
     {

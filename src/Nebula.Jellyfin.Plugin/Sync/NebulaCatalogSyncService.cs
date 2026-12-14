@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -38,12 +39,12 @@ public sealed partial class NebulaCatalogSyncService
     }
 
     public sealed record SyncResult(
-        bool Changed,
-        long Timestamp,
-        long Sequence,
-        NebulaMapping.CatalogCounts? Counts,
-        NebulaStrmExporter.ExportSummary? ExportSummary,
-        string Message);
+        [property: JsonPropertyName("changed")] bool Changed,
+        [property: JsonPropertyName("timestamp")] long Timestamp,
+        [property: JsonPropertyName("sequence")] long Sequence,
+        [property: JsonPropertyName("counts")] NebulaMapping.CatalogCounts? Counts,
+        [property: JsonPropertyName("exportSummary")] NebulaStrmExporter.ExportSummary? ExportSummary,
+        [property: JsonPropertyName("message")] string Message);
 
     public async Task<SyncResult> SyncAsync(
         PluginConfiguration config,
@@ -117,15 +118,37 @@ public sealed partial class NebulaCatalogSyncService
 
             var currentT = manifest.HeadTimestamp;
             var currentQ = manifest.BodySequence;
+            var normOutPath = Path.GetFullPath(strmOutPath);
+            var normProxy = proxyBaseUrl.TrimEnd('/');
+            var normPrefer = config.PreferredQuality ?? string.Empty;
+            var normQuality = config.QualityFilter ?? string.Empty;
+            var normAudio = config.AudioFilter ?? string.Empty;
+            var normMaxMirrors = config.MaxMirrors.ToString(CultureInfo.InvariantCulture);
 
-            if (!force
+            var catalogUnchanged = !force
                 && File.Exists(dbPath)
                 && previous.TryGetValue("nbx_fpr", out var prevFpr)
                 && string.Equals(prevFpr, NebulaCrypto.DefaultFingerprint, StringComparison.OrdinalIgnoreCase)
                 && GetLongMeta(previous, "nbx_t") == currentT
-                && GetLongMeta(previous, "nbx_q") == currentQ
+                && GetLongMeta(previous, "nbx_q") == currentQ;
+
+            var exportMatches = catalogUnchanged
                 && GetLongMeta(previous, "exported_t") == currentT
-                && GetLongMeta(previous, "exported_q") == currentQ)
+                && GetLongMeta(previous, "exported_q") == currentQ
+                && previous.TryGetValue("exported_out", out var prevOut)
+                && string.Equals(prevOut, normOutPath, StringComparison.Ordinal)
+                && previous.TryGetValue("exported_proxy", out var prevProxy)
+                && string.Equals(prevProxy, normProxy, StringComparison.Ordinal)
+                && previous.TryGetValue("exported_prefer", out var prevPrefer)
+                && string.Equals(prevPrefer, normPrefer, StringComparison.Ordinal)
+                && previous.TryGetValue("exported_quality", out var prevQ)
+                && string.Equals(prevQ, normQuality, StringComparison.Ordinal)
+                && previous.TryGetValue("exported_audio", out var prevA)
+                && string.Equals(prevA, normAudio, StringComparison.Ordinal)
+                && previous.TryGetValue("exported_max_mirrors", out var prevM)
+                && string.Equals(prevM, normMaxMirrors, StringComparison.Ordinal);
+
+            if (catalogUnchanged && exportMatches)
             {
                 TryUpdateMeta(dbPath, new Dictionary<string, string>
                 {
@@ -133,35 +156,50 @@ public sealed partial class NebulaCatalogSyncService
                     ["key_checked_at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
                 });
                 progress?.Report(100);
+                var existingCounts = ReadCounts(dbPath);
                 var msg = $"Catálogo sin cambios (t={currentT}, q={currentQ}).";
                 _logger.LogInformation("{Message}", msg);
-                return new SyncResult(false, currentT, currentQ, null, null, msg);
+                return new SyncResult(false, currentT, currentQ, existingCounts, null, msg);
             }
 
-            progress?.Report(25);
-            var allRefs = manifest.Segments.Concat(manifest.Deltas).ToList();
-            await EnsureObjectsAsync(http, mirrors, objectsDir, allRefs, progress, cancellationToken).ConfigureAwait(false);
-
-            progress?.Report(60);
-            var counts = BuildDatabase(dbPath, objectsDir, manifest, previous, force, cancellationToken);
-            TryUpdateMeta(dbPath, new Dictionary<string, string>
+            NebulaMapping.CatalogCounts counts;
+            if (catalogUnchanged)
             {
-                ["nbx_code"] = code,
-                ["nbx_t"] = currentT.ToString(CultureInfo.InvariantCulture),
-                ["nbx_q"] = currentQ.ToString(CultureInfo.InvariantCulture),
-                ["nbx_v"] = manifest.BodyVersion.ToString(CultureInfo.InvariantCulture),
-                ["nbx_g"] = manifest.BodyGeneration.ToString(CultureInfo.InvariantCulture),
-                ["nbx_c"] = manifest.BodyCount.ToString(CultureInfo.InvariantCulture),
-                ["nbx_at"] = manifest.BodyAt,
-                ["key_checked_at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
-            });
+                counts = ReadCounts(dbPath) ?? throw new InvalidOperationException("No se pudieron leer recuentos de nebula.db.");
+                TryUpdateMeta(dbPath, new Dictionary<string, string>
+                {
+                    ["nbx_code"] = code,
+                    ["key_checked_at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                });
+                _logger.LogInformation("Configuración de exportación modificada; re-exportando .strm hacia {OutDir}", normOutPath);
+            }
+            else
+            {
+                progress?.Report(25);
+                var allRefs = manifest.Segments.Concat(manifest.Deltas).ToList();
+                await EnsureObjectsAsync(http, mirrors, objectsDir, allRefs, progress, cancellationToken).ConfigureAwait(false);
 
-            _logger.LogInformation(
-                "Base Nebula actualizada: {Movies} películas, {Series} series, {MovieLinks} enlaces película, {EpisodeLinks} enlaces episodio",
-                counts.Movies,
-                counts.Series,
-                counts.MovieLinks,
-                counts.EpisodeLinks);
+                progress?.Report(60);
+                counts = BuildDatabase(dbPath, objectsDir, manifest, previous, force, cancellationToken);
+                TryUpdateMeta(dbPath, new Dictionary<string, string>
+                {
+                    ["nbx_code"] = code,
+                    ["nbx_t"] = currentT.ToString(CultureInfo.InvariantCulture),
+                    ["nbx_q"] = currentQ.ToString(CultureInfo.InvariantCulture),
+                    ["nbx_v"] = manifest.BodyVersion.ToString(CultureInfo.InvariantCulture),
+                    ["nbx_g"] = manifest.BodyGeneration.ToString(CultureInfo.InvariantCulture),
+                    ["nbx_c"] = manifest.BodyCount.ToString(CultureInfo.InvariantCulture),
+                    ["nbx_at"] = manifest.BodyAt,
+                    ["key_checked_at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                });
+
+                _logger.LogInformation(
+                    "Base Nebula actualizada: {Movies} películas, {Series} series, {MovieLinks} enlaces película, {EpisodeLinks} enlaces episodio",
+                    counts.Movies,
+                    counts.Series,
+                    counts.MovieLinks,
+                    counts.EpisodeLinks);
+            }
 
             progress?.Report(75);
             var exportSummary = _strmExporter.Export(
@@ -179,6 +217,12 @@ public sealed partial class NebulaCatalogSyncService
                 ["exported_t"] = currentT.ToString(CultureInfo.InvariantCulture),
                 ["exported_q"] = currentQ.ToString(CultureInfo.InvariantCulture),
                 ["exported_at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                ["exported_out"] = normOutPath,
+                ["exported_proxy"] = normProxy,
+                ["exported_prefer"] = normPrefer,
+                ["exported_quality"] = normQuality,
+                ["exported_audio"] = normAudio,
+                ["exported_max_mirrors"] = normMaxMirrors,
             });
 
             progress?.Report(100);

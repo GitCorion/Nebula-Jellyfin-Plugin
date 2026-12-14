@@ -20,7 +20,7 @@
 
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="StrmOutputPath">Ruta donde escribir los .strm</label>
-                        <input id="StrmOutputPath" name="StrmOutputPath" type="text" is="emby-input" placeholder="/mnt/nebula" />
+                        <input id="StrmOutputPath" name="StrmOutputPath" type="text" is="emby-input" placeholder="Ej: /mnt/nebula" />
                         <div class="fieldDescription">Directorio raíz donde se crearán las carpetas <code>movies/</code> y <code>tvshows/</code>. Si se deja vacío se usa la carpeta de datos del plugin.</div>
                     </div>
 
@@ -144,14 +144,20 @@
                         type: 'GET',
                         dataType: 'json'
                     }).then(function (info) {
-                        const counts = info.catalogCounts || {};
+                        const counts = info.catalogCounts || info.CatalogCounts || {};
+                        const movies = counts.movies ?? counts.Movies ?? 0;
+                        const movieLinks = counts.movieLinks ?? counts.MovieLinks ?? 0;
+                        const series = counts.series ?? counts.Series ?? 0;
+                        const episodeLinks = counts.episodeLinks ?? counts.EpisodeLinks ?? 0;
+                        const resolvers = info.resolvers || info.Resolvers || [];
                         statusEl.innerHTML =
-                            'Resolvers activos: <b>' + (info.resolvers ? info.resolvers.join(', ') : '-') + '</b> | ' +
-                            'Modo: <b>' + (info.deliveryMode || 'stream') + '</b><br/>' +
-                            'Películas: <b>' + (counts.movies ?? 0) + '</b> (' + (counts.movieLinks ?? 0) + ' enlaces) | ' +
-                            'Series: <b>' + (counts.series ?? 0) + '</b> (' + (counts.episodeLinks ?? 0) + ' enlaces)<br/>' +
-                            'BD: <code>' + (info.databasePath || '-') + '</code><br/>' +
-                            'STRM: <code>' + (info.strmOutputPath || '-') + '</code>';
+                            'Resolvers activos: <b>' + (resolvers.length ? resolvers.join(', ') : '-') + '</b> | ' +
+                            'Modo: <b>' + (info.deliveryMode || info.DeliveryMode || 'stream') + '</b><br/>' +
+                            'Películas: <b>' + movies + '</b> (' + movieLinks + ' enlaces) | ' +
+                            'Series: <b>' + series + '</b> (' + episodeLinks + ' enlaces)<br/>' +
+                            'BD: <code>' + (info.databasePath || info.DatabasePath || '-') + '</code><br/>' +
+                            'STRM: <code>' + (info.strmOutputPath || info.StrmOutputPath || '-') + '</code><br/>' +
+                            'Proxy STRM: <code>' + (info.proxyBaseUrl || info.ProxyBaseUrl || '-') + '/Nebula/Play</code>';
                     }).catch(function () {
                         statusEl.textContent = 'No se pudo consultar el estado del servicio Nebula.';
                     });
@@ -222,9 +228,10 @@
                         dataType: 'json'
                     }).then(function (res) {
                         Dashboard.hideLoadingMsg();
+                        const syncMsg = res && (res.message || res.Message) ? (res.message || res.Message) : 'Sincronización completada.';
                         Dashboard.alert({
                             title: 'Nebula',
-                            message: res && res.message ? res.message : 'Sincronización completada.'
+                            message: syncMsg
                         });
                         loadStatus();
                     }).catch(async function (err) {

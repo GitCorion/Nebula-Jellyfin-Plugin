@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
@@ -32,15 +33,15 @@ public sealed partial class NebulaStrmExporter
     }
 
     public sealed record ExportSummary(
-        int Movies,
-        int MovieVersions,
-        int Series,
-        int Episodes,
-        int EpisodeVersions,
-        int NewFiles,
-        int UpdatedFiles,
-        int UnchangedFiles,
-        int DeletedOrphans);
+        [property: JsonPropertyName("movies")] int Movies,
+        [property: JsonPropertyName("movieVersions")] int MovieVersions,
+        [property: JsonPropertyName("series")] int Series,
+        [property: JsonPropertyName("episodes")] int Episodes,
+        [property: JsonPropertyName("episodeVersions")] int EpisodeVersions,
+        [property: JsonPropertyName("newFiles")] int NewFiles,
+        [property: JsonPropertyName("updatedFiles")] int UpdatedFiles,
+        [property: JsonPropertyName("unchangedFiles")] int UnchangedFiles,
+        [property: JsonPropertyName("deletedOrphans")] int DeletedOrphans);
 
     public ExportSummary Export(
         string dbPath,
