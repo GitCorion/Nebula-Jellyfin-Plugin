@@ -57,11 +57,11 @@ public class MappingAndExporterTests : IDisposable
                     (2, 1396, 'series', 'Breaking Bad', 'Plot S', '/ps.jpg', '/bs.jpg', 'Drama', '["Drama"]', '', 0, '2008-01-20', 2008, '9.5');
 
                 INSERT INTO rb_movie_links VALUES
-                    (10, 1, 550, 'https://1fichier.com/?movie1080', '1080p', 0, 0, '{"audio":[{"lang":"spa"}]}', '', '', '2026-01-01'),
+                    (10, 1, 550, 'nebula://movie1080id', '1080p', 0, 0, '{"audio":[{"lang":"spa"}]}', '', '', '2026-01-01'),
                     (11, 1, 550, 'https://1fichier.com/?movie4k', '4K', 1, 0, '', 'eng,ac3', '', '2026-01-02');
 
                 INSERT INTO rb_episode_links VALUES
-                    (20, 2, 1396, 1, 1, 'https://1fichier.com/?ep1080', '1080p', 0, 0, '', 'castellano', '', '2026-01-03');
+                    (20, 2, 1396, 1, 1, 'nebula://ep1080id', '1080p', 0, 0, '', 'castellano', '', '2026-01-03');
                 """;
             cmd.ExecuteNonQuery();
 
@@ -98,7 +98,7 @@ public class MappingAndExporterTests : IDisposable
 
         var mainUrl = File.ReadAllText(mainMovieStrm).Trim();
         Assert.StartsWith("http://127.0.0.1:8096/Nebula/Play?ids=", mainUrl);
-        Assert.Contains(Uri.EscapeDataString("https://1fichier.com/?movie1080"), mainUrl);
+        Assert.Contains(Uri.EscapeDataString("nebula://movie1080id"), mainUrl);
         Assert.Contains(Uri.EscapeDataString("https://1fichier.com/?movie4k"), mainUrl);
 
         // Segunda pasada sin cambios -> UnchangedFiles == 3

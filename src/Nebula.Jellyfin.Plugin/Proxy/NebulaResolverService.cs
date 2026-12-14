@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -12,21 +13,28 @@ using Nebula.Jellyfin.Plugin.Crypto;
 namespace Nebula.Jellyfin.Plugin.Proxy;
 
 /// <summary>
-/// Resuelve enlaces 1fichier mediante Real-Debrid y 1fichier directo con caché en memoria y SQLite.
+/// Resuelve referencias nebula:// y enlaces 1fichier mediante Real-Debrid y 1fichier directo con caché en memoria y SQLite.
 /// </summary>
 public sealed class NebulaResolverService
 {
+    private const string DefaultPublicResolverBaseUrl = "https://nebula.dns.army";
+    private const string SyncBootUrl = "https://gitlab.com/NoSoyManiac/nebula-kodi-addon/-/raw/main/plugin.video.nebula/resources/sync.json";
+    private const string NebulaScheme = "nebula://";
     private const string RdUnrestrictUrl = "https://api.real-debrid.com/rest/1.0/unrestrict/link";
     private const string FichierTokenUrl = "https://api.1fichier.com/v1/download/get_token.cgi";
     private static readonly TimeSpan ResolveCacheTtl = TimeSpan.FromHours(4);
+    private static readonly TimeSpan BootConfigTtl = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan FichierCooldownDuration = TimeSpan.FromHours(1);
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<NebulaResolverService> _logger;
     private readonly ConcurrentDictionary<string, ResolvedLink> _memoryCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (string Url, DateTimeOffset ExpiresAt)> _upstreamCache = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _bootGate = new(1, 1);
     private readonly SemaphoreSlim _fichierGate = new(1, 1);
     private readonly object _dbLock = new();
 
+    private (string BaseUrl, string AppSecret, DateTimeOffset ExpiresAt)? _bootConfig;
     private DateTimeOffset _fichierNextAllowedAt = DateTimeOffset.MinValue;
     private DateTimeOffset _fichierCooldownUntil = DateTimeOffset.MinValue;
     private string? _initializedDbPath;
@@ -82,10 +90,10 @@ public sealed class NebulaResolverService
         for (var idx = 0; idx < candidates.Count; idx++)
         {
             ct.ThrowIfCancellationRequested();
-            string sourceUrl;
+            string candidateKey;
             try
             {
-                sourceUrl = NebulaCrypto.DecryptLink(candidates[idx]);
+                candidateKey = NebulaCrypto.DecryptLink(candidates[idx]).Trim();
             }
             catch (Exception ex)
             {
@@ -93,9 +101,31 @@ public sealed class NebulaResolverService
                 continue;
             }
 
-            if (TryGetCached(proxyDbPath, sourceUrl, out var cached) && cached is not null)
+            if (TryGetCached(proxyDbPath, candidateKey, out var cached) && cached is not null)
             {
                 return cached with { MirrorUsed = idx, MirrorsTotal = candidates.Count };
+            }
+
+            string upstreamUrl;
+            if (candidateKey.StartsWith(NebulaScheme, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    upstreamUrl = await ResolveNebulaRefAsync(candidateKey, ct).ConfigureAwait(false);
+                }
+                catch (ResolverException ex) when (ex.IsFatal)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    attempts.Add($"mirror[{idx}] nebula: {ex.Message}");
+                    continue;
+                }
+            }
+            else
+            {
+                upstreamUrl = candidateKey;
             }
 
             foreach (var rname in order)
@@ -114,13 +144,14 @@ public sealed class NebulaResolverService
                 {
                     var resolved = rname switch
                     {
-                        "rd" => await ResolveRealDebridAsync(config, sourceUrl, idx, candidates.Count, ct).ConfigureAwait(false),
-                        "fichier" => await ResolveFichierAsync(config, sourceUrl, idx, candidates.Count, ct).ConfigureAwait(false),
+                        "rd" => await ResolveRealDebridAsync(config, upstreamUrl, idx, candidates.Count, ct).ConfigureAwait(false),
+                        "fichier" => await ResolveFichierAsync(config, upstreamUrl, idx, candidates.Count, ct).ConfigureAwait(false),
                         _ => throw new ResolverException($"Resolver desconocido: {rname}"),
                     };
 
-                    SaveCached(proxyDbPath, resolved);
-                    return resolved;
+                    var entry = resolved with { SourceUrl = candidateKey };
+                    SaveCached(proxyDbPath, entry);
+                    return entry;
                 }
                 catch (ResolverException ex) when (ex.IsFatal)
                 {
@@ -145,14 +176,19 @@ public sealed class NebulaResolverService
         CancellationToken ct = default)
     {
         EnsureDbInitialized(proxyDbPath);
-        var resolved = await ResolveFichierAsync(config, sourceUrl, 0, 1, ct).ConfigureAwait(false);
-        SaveCached(proxyDbPath, resolved);
-        return resolved;
+        var upstreamUrl = sourceUrl.StartsWith(NebulaScheme, StringComparison.OrdinalIgnoreCase)
+            ? await ResolveNebulaRefAsync(sourceUrl, ct).ConfigureAwait(false)
+            : sourceUrl;
+        var resolved = await ResolveFichierAsync(config, upstreamUrl, 0, 1, ct).ConfigureAwait(false);
+        var entry = resolved with { SourceUrl = sourceUrl };
+        SaveCached(proxyDbPath, entry);
+        return entry;
     }
 
     public void Invalidate(string proxyDbPath, string sourceUrl)
     {
         _memoryCache.TryRemove(sourceUrl, out _);
+        _upstreamCache.TryRemove(sourceUrl, out _);
         try
         {
             EnsureDbInitialized(proxyDbPath);
@@ -181,6 +217,126 @@ public sealed class NebulaResolverService
             .ToList();
 
         return list.Count > 0 ? list : new[] { "rd", "fichier" };
+    }
+
+    private async Task<string> ResolveNebulaRefAsync(string nebulaRef, CancellationToken ct)
+    {
+        if (_upstreamCache.TryGetValue(nebulaRef, out var cached) && cached.ExpiresAt > DateTimeOffset.UtcNow)
+        {
+            return cached.Url;
+        }
+
+        var publicId = nebulaRef[NebulaScheme.Length..].Trim().Trim('/');
+        if (string.IsNullOrEmpty(publicId))
+        {
+            throw new ResolverException("nebula: identificador de enlace vacío");
+        }
+
+        var http = _httpClientFactory.CreateClient("NebulaResolver");
+        var (baseUrl, appSecret) = await GetResolverEndpointAsync(http, ct).ConfigureAwait(false);
+        var endpoint = $"{baseUrl.TrimEnd('/')}/api/v1/public/resolve/{Uri.EscapeDataString(publicId)}";
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, endpoint);
+        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        req.Headers.TryAddWithoutValidation("X-Nebula-Client", "jellyfin");
+
+        if (!string.IsNullOrEmpty(appSecret))
+        {
+            var ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+            var sigBytes = HMACSHA256.HashData(
+                Encoding.UTF8.GetBytes(appSecret),
+                Encoding.UTF8.GetBytes($"{ts}:{publicId}"));
+            req.Headers.TryAddWithoutValidation("X-Nebula-Ts", ts);
+            req.Headers.TryAddWithoutValidation("X-Nebula-Sig", Convert.ToHexString(sigBytes).ToLowerInvariant());
+        }
+
+        using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
+        var raw = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+        JsonDocument? doc = null;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                doc = JsonDocument.Parse(raw);
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        using (doc)
+        {
+            var root = doc?.RootElement;
+            if (resp.IsSuccessStatusCode && root.HasValue)
+            {
+                var url = TryGetString(root.Value, "url")?.Trim();
+                if (!string.IsNullOrEmpty(url))
+                {
+                    _upstreamCache[nebulaRef] = (url, DateTimeOffset.UtcNow.Add(ResolveCacheTtl));
+                    return url;
+                }
+
+                throw new ResolverException("nebula: el servidor no devolvió ningún enlace");
+            }
+
+            var errMsg = root.HasValue ? TryGetString(root.Value, "error") : null;
+            var isFatal = resp.StatusCode is HttpStatusCode.TooManyRequests
+                or HttpStatusCode.Forbidden
+                or HttpStatusCode.ServiceUnavailable;
+            throw new ResolverException(
+                $"nebula HTTP {(int)resp.StatusCode}: {errMsg ?? resp.ReasonPhrase ?? "error"}",
+                isFatal);
+        }
+    }
+
+    private async Task<(string BaseUrl, string AppSecret)> GetResolverEndpointAsync(HttpClient http, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (_bootConfig is { } cached && cached.ExpiresAt > now)
+        {
+            return (cached.BaseUrl, cached.AppSecret);
+        }
+
+        await _bootGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            now = DateTimeOffset.UtcNow;
+            if (_bootConfig is { } doubleChecked && doubleChecked.ExpiresAt > now)
+            {
+                return (doubleChecked.BaseUrl, doubleChecked.AppSecret);
+            }
+
+            var baseUrl = DefaultPublicResolverBaseUrl;
+            var appSecret = string.Empty;
+            try
+            {
+                using var resp = await http.GetAsync(SyncBootUrl, ct).ConfigureAwait(false);
+                if (resp.IsSuccessStatusCode)
+                {
+                    var raw = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    using var doc = JsonDocument.Parse(raw);
+                    var r = TryGetString(doc.RootElement, "r")?.Trim().TrimEnd('/');
+                    if (!string.IsNullOrEmpty(r) && (r.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || r.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        baseUrl = r;
+                    }
+
+                    appSecret = TryGetString(doc.RootElement, "rs")?.Trim() ?? string.Empty;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                _logger.LogDebug(ex, "No se pudo leer sync.json; usando endpoint por defecto.");
+            }
+
+            _bootConfig = (baseUrl, appSecret, now.Add(BootConfigTtl));
+            return (baseUrl, appSecret);
+        }
+        finally
+        {
+            _bootGate.Release();
+        }
     }
 
     private async Task<ResolvedLink> ResolveRealDebridAsync(

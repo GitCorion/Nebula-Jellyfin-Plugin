@@ -200,7 +200,8 @@ public static class NebulaCrypto
             return string.Empty;
         }
 
-        if (token.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        if (token.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            || token.StartsWith("nebula://", StringComparison.OrdinalIgnoreCase))
         {
             return token;
         }

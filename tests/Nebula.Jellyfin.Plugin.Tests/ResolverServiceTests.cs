@@ -95,4 +95,65 @@ public class ResolverServiceTests : IDisposable
         Assert.Equal("https://cdn.example.net/video.mkv", second.DownloadUrl);
         Assert.Equal(2, handler.Calls);
     }
+
+    [Fact]
+    public async Task ResolveCandidates_ResolvesNebulaRefViaPublicEndpointAndCachesResult()
+    {
+        var resolvedUpstream = string.Empty;
+        var handler = new StubHttpMessageHandler(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("sync.json"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"r\":\"https://resolver.example.test\"}", Encoding.UTF8, "application/json"),
+                };
+            }
+
+            if (url == "https://resolver.example.test/api/v1/public/resolve/1ec2a75d0b81b7")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"url\":\"https://1fichier.com/?resolved123\"}", Encoding.UTF8, "application/json"),
+                };
+            }
+
+            if (url.Contains("real-debrid.com"))
+            {
+                resolvedUpstream = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"download\":\"https://cdn.example.net/rd_video.mkv\",\"filename\":\"movie.mkv\",\"filesize\":999}",
+                        Encoding.UTF8,
+                        "application/json"),
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        var svc = new NebulaResolverService(
+            new StubHttpClientFactory(handler),
+            NullLogger<NebulaResolverService>.Instance);
+
+        var cfg = new PluginConfiguration
+        {
+            RealDebridApiKey = "rd-test-key",
+            ResolverOrder = "rd,fichier",
+        };
+        var dbPath = Path.Combine(_tempDir, "proxy-nebula.db");
+
+        var first = await svc.ResolveCandidatesAsync(cfg, dbPath, new[] { "nebula://1ec2a75d0b81b7" });
+        Assert.Equal("rd", first.Resolver);
+        Assert.Equal("nebula://1ec2a75d0b81b7", first.SourceUrl);
+        Assert.Equal("https://cdn.example.net/rd_video.mkv", first.DownloadUrl);
+        Assert.Contains(Uri.EscapeDataString("https://1fichier.com/?resolved123"), resolvedUpstream);
+        Assert.Equal(3, handler.Calls);
+
+        var second = await svc.ResolveCandidatesAsync(cfg, dbPath, new[] { "nebula://1ec2a75d0b81b7" });
+        Assert.Equal("https://cdn.example.net/rd_video.mkv", second.DownloadUrl);
+        Assert.Equal(3, handler.Calls);
+    }
 }

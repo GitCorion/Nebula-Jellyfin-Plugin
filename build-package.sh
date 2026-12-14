@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
-VERSION="${1:-1.0.0.3}"
+VERSION="${1:-1.0.0.4}"
 SOURCE_URL="${2:-https://github.com/GitCorion/Nebula-Jellyfin-Plugin/releases/download/v${VERSION}/nebula_${VERSION}.zip}"
 
 rm -rf "$DIST_DIR"

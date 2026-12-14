@@ -27,6 +27,9 @@ public sealed partial class NebulaStrmExporter
     [GeneratedRegex(@"^https://1fichier\.com/\?[a-zA-Z0-9]+$")]
     private static partial Regex FichierUrlRegex();
 
+    [GeneratedRegex(@"^nebula://[A-Za-z0-9._-]+$", RegexOptions.IgnoreCase)]
+    private static partial Regex NebulaRefRegex();
+
     public NebulaStrmExporter(ILogger<NebulaStrmExporter> logger)
     {
         _logger = logger;
@@ -487,8 +490,8 @@ public sealed partial class NebulaStrmExporter
     {
         try
         {
-            var decrypted = NebulaCrypto.DecryptLink(link);
-            return FichierUrlRegex().IsMatch(decrypted);
+            var decrypted = NebulaCrypto.DecryptLink(link).Trim();
+            return FichierUrlRegex().IsMatch(decrypted) || NebulaRefRegex().IsMatch(decrypted);
         }
         catch
         {

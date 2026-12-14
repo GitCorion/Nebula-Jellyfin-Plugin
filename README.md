@@ -27,10 +27,10 @@ https://raw.githubusercontent.com/GitCorion/Nebula-Jellyfin-Plugin/main/manifest
 
 ## Compilar y publicar release
 
-Al hacer push de un tag `v*` (por ejemplo `v1.0.0.3`), el workflow [release.yml](.github/workflows/release.yml) compila en `Release`, empaqueta `nebula_<version>.zip`, actualiza [manifest.json](manifest.json) en `main` con el checksum MD5 y publica la Release en GitHub.
+Al hacer push de un tag `v*` (por ejemplo `v1.0.0.4`), el workflow [release.yml](.github/workflows/release.yml) compila en `Release`, empaqueta `nebula_<version>.zip`, actualiza [manifest.json](manifest.json) en `main` con el checksum MD5 y publica la Release en GitHub.
 
 Para empaquetar en local:
 
 ```bash
-./build-package.sh 1.0.0.3
+./build-package.sh 1.0.0.4
 ```

@@ -25,13 +25,13 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHttpClient("NebulaResolver", client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("NebulaProxy/1.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Nebula-Jellyfin-Plugin/1.0 (+https://github.com/GitCorion/Nebula-Jellyfin-Plugin)");
         });
 
         serviceCollection.AddHttpClient("NebulaStream", client =>
         {
             client.Timeout = TimeSpan.FromHours(6);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("NebulaProxy/1.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Nebula-Jellyfin-Plugin/1.0");
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
         {
             AllowAutoRedirect = true,

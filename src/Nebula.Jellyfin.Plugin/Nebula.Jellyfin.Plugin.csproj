@@ -6,9 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Nebula.Jellyfin.Plugin</AssemblyName>
     <RootNamespace>Nebula.Jellyfin.Plugin</RootNamespace>
-    <Version>1.0.0.3</Version>
-    <AssemblyVersion>1.0.0.3</AssemblyVersion>
-    <FileVersion>1.0.0.3</FileVersion>
+    <Version>1.0.0.4</Version>
+    <AssemblyVersion>1.0.0.4</AssemblyVersion>
+    <FileVersion>1.0.0.4</FileVersion>
     <JellyfinBinDir Condition="'$(JellyfinBinDir)' == '' and Exists('/usr/lib/jellyfin/bin/Microsoft.Data.Sqlite.dll')">/usr/lib/jellyfin/bin</JellyfinBinDir>
   </PropertyGroup>
 

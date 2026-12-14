@@ -88,9 +88,11 @@ public class Ed25519AndCryptoTests
     }
 
     [Fact]
-    public void DecryptLink_PassesThroughPlainHttpUrl()
+    public void DecryptLink_PassesThroughPlainHttpAndNebulaUrls()
     {
-        const string url = "https://1fichier.com/?abc123XYZ";
-        Assert.Equal(url, NebulaCrypto.DecryptLink(url));
+        const string httpUrl = "https://1fichier.com/?abc123XYZ";
+        const string nebulaUrl = "nebula://1ec2a75d0b81b7";
+        Assert.Equal(httpUrl, NebulaCrypto.DecryptLink(httpUrl));
+        Assert.Equal(nebulaUrl, NebulaCrypto.DecryptLink(nebulaUrl));
     }
 }

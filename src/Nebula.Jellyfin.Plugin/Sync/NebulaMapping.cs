@@ -75,6 +75,21 @@ public static partial class NebulaMapping
         [property: JsonPropertyName("episodeLinks")] int EpisodeLinks,
         [property: JsonPropertyName("skippedLinks")] int SkippedLinks);
 
+    [GeneratedRegex(@"^nebula://[A-Za-z0-9._-]+$", RegexOptions.IgnoreCase)]
+    private static partial Regex NebulaRefRegex();
+
+    public static bool IsSupportedLink(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        var trimmed = url.Trim();
+        return trimmed.StartsWith("https://1fichier.com/?", StringComparison.Ordinal)
+            || NebulaRefRegex().IsMatch(trimmed);
+    }
+
     public static string QuoteIdent(string name)
     {
         if (string.IsNullOrEmpty(name) || !SafeIdentRegex().IsMatch(name))
@@ -211,7 +226,7 @@ public static partial class NebulaMapping
             {
                 var url = GetStr(reader, idx, "url").Trim();
                 var tmdb = GetInt(reader, idx, "tmdb_id");
-                if (!url.StartsWith("https://1fichier.com/?", StringComparison.Ordinal) || tmdb <= 0)
+                if (!IsSupportedLink(url) || tmdb <= 0)
                 {
                     skipped++;
                     continue;
@@ -262,7 +277,7 @@ public static partial class NebulaMapping
                 var season = GetInt(reader, idx, "season", -1);
                 var episode = GetInt(reader, idx, "episode", -1);
 
-                if (!url.StartsWith("https://1fichier.com/?", StringComparison.Ordinal) || tmdb <= 0 || season < 0 || episode < 0)
+                if (!IsSupportedLink(url) || tmdb <= 0 || season < 0 || episode < 0)
                 {
                     skipped++;
                     continue;
