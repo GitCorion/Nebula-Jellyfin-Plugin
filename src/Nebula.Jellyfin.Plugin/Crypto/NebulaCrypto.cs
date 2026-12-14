@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace Nebula.Jellyfin.Plugin.Crypto;
 
 /// <summary>
-/// Primitivas criptográficas del protocolo Nebula (nbx/*) y descifrado heredado Palantir.
+/// Primitivas criptográficas y descifrado de enlaces del catálogo Nebula.
 /// </summary>
 public static class NebulaCrypto
 {

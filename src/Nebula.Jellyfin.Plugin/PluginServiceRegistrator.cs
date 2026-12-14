@@ -19,7 +19,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHttpClient("NebulaSync", client =>
         {
             client.Timeout = TimeSpan.FromSeconds(180);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("NebulaSync/1.0 (+https://gitlab.com/NoSoyManiac/mipal2027)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Nebula-Jellyfin-Plugin/1.0 (+https://github.com/GitCorion/Nebula-Jellyfin-Plugin)");
         });
 
         serviceCollection.AddHttpClient("NebulaResolver", client =>

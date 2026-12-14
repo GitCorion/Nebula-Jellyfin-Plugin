@@ -75,7 +75,7 @@ public sealed class NebulaController : ControllerBase
     public IActionResult Healthz() => Ok(new { status = "ok" });
 
     [HttpGet("Config")]
-    [Authorize]
+    [Authorize(Policy = "RequiresElevation")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public IActionResult GetConfig()
     {
@@ -87,6 +87,10 @@ public sealed class NebulaController : ControllerBase
 
         var cfg = plugin.Configuration;
         var dbPath = plugin.ResolveDatabasePath();
+        var safeMeta = NebulaCatalogSyncService.ReadMeta(dbPath)
+            .Where(kv => !string.Equals(kv.Key, "nbx_code", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+
         return Ok(new
         {
             plugin = Plugin.PluginName,
@@ -100,12 +104,12 @@ public sealed class NebulaController : ControllerBase
             strmOutputPath = plugin.ResolveStrmOutputPath(),
             proxyBaseUrl = NebulaSyncScheduledTask.ResolveBaseUrl(cfg.ServerBaseUrl, _applicationHost),
             catalogCounts = NebulaCatalogSyncService.ReadCounts(dbPath),
-            metadata = NebulaCatalogSyncService.ReadMeta(dbPath),
+            metadata = safeMeta,
         });
     }
 
     [HttpPost("Sync")]
-    [Authorize]
+    [Authorize(Policy = "RequiresElevation")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> TriggerSync([FromQuery] bool force = false, CancellationToken cancellationToken = default)
     {
@@ -145,7 +149,7 @@ public sealed class NebulaController : ControllerBase
     }
 
     [HttpGet("Resolve")]
-    [Authorize]
+    [Authorize(Policy = "RequiresElevation")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> Resolve(
         [FromQuery] string? ids,

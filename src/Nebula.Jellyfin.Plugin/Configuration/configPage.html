@@ -10,32 +10,13 @@
             <div class="content-primary">
                 <form id="NebulaConfigForm">
                     <div class="sectionTitleContainer flex align-items-center">
-                        <h2 class="sectionTitle">Nebula — Catálogo y Proxy</h2>
+                        <h2 class="sectionTitle">Nebula</h2>
                     </div>
 
                     <div id="NebulaStatusBox" class="paperList" style="padding: 1em; margin-bottom: 1.5em;">
                         <strong>Estado actual:</strong>
                         <div id="NebulaStatusText" style="margin-top: 0.4em; opacity: 0.85;">Cargando estado...</div>
                     </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="StrmOutputPath">Ruta donde escribir los .strm</label>
-                        <input id="StrmOutputPath" name="StrmOutputPath" type="text" is="emby-input" placeholder="Ej: /mnt/nebula" />
-                        <div class="fieldDescription">Directorio raíz donde se crearán las carpetas <code>movies/</code> y <code>tvshows/</code>. Si se deja vacío se usa la carpeta de datos del plugin.</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="DatabasePath">Ruta de la base de datos SQLite</label>
-                        <input id="DatabasePath" name="DatabasePath" type="text" is="emby-input" placeholder="Automática en DataPath del plugin" />
-                        <div class="fieldDescription">Fichero <code>nebula.db</code>. Déjalo vacío para guardarlo automáticamente en la carpeta interna del plugin en Jellyfin.</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="CachePath">Ruta de caché de objetos cifrados (opcional)</label>
-                        <input id="CachePath" name="CachePath" type="text" is="emby-input" placeholder="Automática en DataPath del plugin" />
-                    </div>
-
-                    <h3 style="margin-top: 1.5em;">Credenciales y Proxy integrado</h3>
 
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="RealDebridApiKey">API Key de Real-Debrid</label>
@@ -46,6 +27,13 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="FichierApiKey">API Key de 1fichier Premium (opcional)</label>
                         <input id="FichierApiKey" name="FichierApiKey" type="password" is="emby-input" autocomplete="off" />
+                        <div class="fieldDescription">Respaldo opcional si Real-Debrid no puede resolver un enlace.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="StrmOutputPath">Carpeta de biblioteca (.strm)</label>
+                        <input id="StrmOutputPath" name="StrmOutputPath" type="text" is="emby-input" placeholder="Automática en la carpeta de datos del plugin (ej. /media/nebula)" />
+                        <div class="fieldDescription">Dónde se crearán las carpetas <code>movies/</code> y <code>tvshows/</code> para tus bibliotecas de Jellyfin. Déjalo vacío para usar la ruta automática.</div>
                     </div>
 
                     <div class="selectContainer">
@@ -57,42 +45,8 @@
                     </div>
 
                     <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="ResolverOrder">Orden de resolvers</label>
-                        <input id="ResolverOrder" name="ResolverOrder" type="text" is="emby-input" placeholder="rd,fichier" />
-                        <div class="fieldDescription">Separados por coma: <code>rd,fichier</code> o <code>fichier,rd</code>.</div>
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="ServerBaseUrl">URL base del servidor para los .strm (opcional)</label>
-                        <input id="ServerBaseUrl" name="ServerBaseUrl" type="text" is="emby-input" placeholder="Vacío = http://127.0.0.1:&lt;puerto Jellyfin&gt;" />
-                        <div class="fieldDescription">En modo Stream Proxy suele bastar dejarlo vacío. En modo Redirección 302 o si tus clientes abren la URL directo, indica la URL LAN/pública de este Jellyfin (ej. <code>http://192.168.1.50:8096</code>).</div>
-                    </div>
-
-                    <h3 style="margin-top: 1.5em;">Exportación .strm y Sincronización</h3>
-
-                    <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="PreferredQuality">Versión preferida (archivo principal sin sufijo)</label>
                         <input id="PreferredQuality" name="PreferredQuality" type="text" is="emby-input" placeholder="1080p ESP" />
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="QualityFilter">Filtro de calidad exacta (opcional)</label>
-                        <input id="QualityFilter" name="QualityFilter" type="text" is="emby-input" placeholder="Ej. 1080p (vacío = todas)" />
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="AudioFilter">Filtro de idioma/audio (opcional, coma = OR)</label>
-                        <input id="AudioFilter" name="AudioFilter" type="text" is="emby-input" placeholder="Ej. ESP,LAT (vacío = todos)" />
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="MaxMirrors">Máximo de mirrors por .strm (0 = sin límite)</label>
-                        <input id="MaxMirrors" name="MaxMirrors" type="number" min="0" max="50" is="emby-input" />
-                    </div>
-
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="FichierMinIntervalSeconds">Intervalo mínimo entre llamadas a 1fichier (segundos)</label>
-                        <input id="FichierMinIntervalSeconds" name="FichierMinIntervalSeconds" type="number" min="1" max="120" is="emby-input" />
                     </div>
 
                     <div class="checkboxContainer checkboxContainer-withDescription">
@@ -103,19 +57,48 @@
                     </div>
 
                     <details style="margin-top: 1em; margin-bottom: 1.5em;">
-                        <summary style="cursor: pointer; font-weight: bold;">Opciones avanzadas de catálogo</summary>
+                        <summary style="cursor: pointer; font-weight: bold;">Opciones avanzadas (opcional)</summary>
                         <div style="margin-top: 1em;">
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="MirrorUrls">Mirrors iniciales del catálogo</label>
-                                <input id="MirrorUrls" name="MirrorUrls" type="text" is="emby-input" />
+                                <label class="inputLabel inputLabelUnfocused" for="ServerBaseUrl">URL base del servidor para los .strm</label>
+                                <input id="ServerBaseUrl" name="ServerBaseUrl" type="text" is="emby-input" placeholder="Vacío = http://127.0.0.1:&lt;puerto Jellyfin&gt;" />
+                                <div class="fieldDescription">En modo Stream Proxy suele bastar dejarlo vacío. En modo Redirección 302 o si tus clientes abren la URL directamente, indica la URL accesible de este Jellyfin (ej. <code>http://192.168.1.50:8096</code>).</div>
                             </div>
+
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="KeyUrls">URLs de key.json firmada</label>
-                                <input id="KeyUrls" name="KeyUrls" type="text" is="emby-input" />
+                                <label class="inputLabel inputLabelUnfocused" for="ResolverOrder">Orden de resolvers</label>
+                                <input id="ResolverOrder" name="ResolverOrder" type="text" is="emby-input" placeholder="rd,fichier" />
+                                <div class="fieldDescription">Separados por coma: <code>rd,fichier</code> o <code>fichier,rd</code>.</div>
                             </div>
+
                             <div class="inputContainer">
-                                <label class="inputLabel inputLabelUnfocused" for="DailyCodeOverride">Código diario manual (opcional)</label>
-                                <input id="DailyCodeOverride" name="DailyCodeOverride" type="text" is="emby-input" placeholder="Vacío = automático desde key.json" />
+                                <label class="inputLabel inputLabelUnfocused" for="QualityFilter">Filtro de calidad exacta</label>
+                                <input id="QualityFilter" name="QualityFilter" type="text" is="emby-input" placeholder="Ej. 1080p (vacío = todas)" />
+                            </div>
+
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="AudioFilter">Filtro de idioma/audio (coma = OR)</label>
+                                <input id="AudioFilter" name="AudioFilter" type="text" is="emby-input" placeholder="Ej. ESP,LAT (vacío = todos)" />
+                            </div>
+
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="MaxMirrors">Máximo de mirrors por .strm (0 = sin límite)</label>
+                                <input id="MaxMirrors" name="MaxMirrors" type="number" min="0" max="50" is="emby-input" />
+                            </div>
+
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="FichierMinIntervalSeconds">Intervalo mínimo entre llamadas a 1fichier (segundos)</label>
+                                <input id="FichierMinIntervalSeconds" name="FichierMinIntervalSeconds" type="number" min="1" max="120" is="emby-input" />
+                            </div>
+
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="DatabasePath">Ruta de la base de datos SQLite</label>
+                                <input id="DatabasePath" name="DatabasePath" type="text" is="emby-input" placeholder="Automática en la carpeta de datos del plugin" />
+                            </div>
+
+                            <div class="inputContainer">
+                                <label class="inputLabel inputLabelUnfocused" for="CachePath">Ruta de caché local</label>
+                                <input id="CachePath" name="CachePath" type="text" is="emby-input" placeholder="Automática en la carpeta de datos del plugin" />
                             </div>
                         </div>
                     </details>
@@ -155,9 +138,7 @@
                             'Modo: <b>' + (info.deliveryMode || info.DeliveryMode || 'stream') + '</b><br/>' +
                             'Películas: <b>' + movies + '</b> (' + movieLinks + ' enlaces) | ' +
                             'Series: <b>' + series + '</b> (' + episodeLinks + ' enlaces)<br/>' +
-                            'BD: <code>' + (info.databasePath || info.DatabasePath || '-') + '</code><br/>' +
-                            'STRM: <code>' + (info.strmOutputPath || info.StrmOutputPath || '-') + '</code><br/>' +
-                            'Proxy STRM: <code>' + (info.proxyBaseUrl || info.ProxyBaseUrl || '-') + '/Nebula/Play</code>';
+                            'Carpeta STRM: <code>' + (info.strmOutputPath || info.StrmOutputPath || '-') + '</code>';
                     }).catch(function () {
                         statusEl.textContent = 'No se pudo consultar el estado del servicio Nebula.';
                     });
@@ -180,9 +161,6 @@
                         page.querySelector('#MaxMirrors').value = config.MaxMirrors ?? 8;
                         page.querySelector('#FichierMinIntervalSeconds').value = config.FichierMinIntervalSeconds ?? 8;
                         page.querySelector('#RefreshLibraryAfterSync').checked = config.RefreshLibraryAfterSync !== false;
-                        page.querySelector('#MirrorUrls').value = config.MirrorUrls || '';
-                        page.querySelector('#KeyUrls').value = config.KeyUrls || '';
-                        page.querySelector('#DailyCodeOverride').value = config.DailyCodeOverride || '';
                         Dashboard.hideLoadingMsg();
                         loadStatus();
                     });
@@ -194,6 +172,9 @@
                     e.preventDefault();
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        const parsedMaxMirrors = parseInt(page.querySelector('#MaxMirrors').value, 10);
+                        const parsedFichierInterval = parseInt(page.querySelector('#FichierMinIntervalSeconds').value, 10);
+
                         config.StrmOutputPath = page.querySelector('#StrmOutputPath').value.trim();
                         config.DatabasePath = page.querySelector('#DatabasePath').value.trim();
                         config.CachePath = page.querySelector('#CachePath').value.trim();
@@ -205,12 +186,9 @@
                         config.PreferredQuality = page.querySelector('#PreferredQuality').value.trim() || '1080p ESP';
                         config.QualityFilter = page.querySelector('#QualityFilter').value.trim();
                         config.AudioFilter = page.querySelector('#AudioFilter').value.trim();
-                        config.MaxMirrors = parseInt(page.querySelector('#MaxMirrors').value, 10) || 0;
-                        config.FichierMinIntervalSeconds = parseInt(page.querySelector('#FichierMinIntervalSeconds').value, 10) || 8;
+                        config.MaxMirrors = Number.isNaN(parsedMaxMirrors) ? 8 : Math.max(0, parsedMaxMirrors);
+                        config.FichierMinIntervalSeconds = Number.isNaN(parsedFichierInterval) ? 8 : Math.max(1, parsedFichierInterval);
                         config.RefreshLibraryAfterSync = page.querySelector('#RefreshLibraryAfterSync').checked;
-                        config.MirrorUrls = page.querySelector('#MirrorUrls').value.trim();
-                        config.KeyUrls = page.querySelector('#KeyUrls').value.trim();
-                        config.DailyCodeOverride = page.querySelector('#DailyCodeOverride').value.trim();
 
                         ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
                             Dashboard.processPluginConfigurationUpdateResult(result);

@@ -13,12 +13,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public string StrmOutputPath { get; set; } = string.Empty;
 
     /// <summary>
-    /// Ruta del fichero SQLite del catálogo (vacío = automático en DataPath del plugin).
+    /// Ruta opcional de la base de datos SQLite (vacío = automático en DataPath del plugin).
     /// </summary>
     public string DatabasePath { get; set; } = string.Empty;
 
     /// <summary>
-    /// Ruta del directorio de caché de objetos cifrados (vacío = automático en DataPath del plugin).
+    /// Ruta opcional del directorio de caché (vacío = automático en DataPath del plugin).
     /// </summary>
     public string CachePath { get; set; } = string.Empty;
 
@@ -81,23 +81,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Dispara un escaneo de biblioteca en Jellyfin al terminar la exportación.
     /// </summary>
     public bool RefreshLibraryAfterSync { get; set; } = true;
-
-    /// <summary>
-    /// Código diario manual opcional (vacío = descarga automática desde key.json firmado).
-    /// </summary>
-    public string DailyCodeOverride { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Mirrors del catálogo separados por coma o salto de línea.
-    /// </summary>
-    public string MirrorUrls { get; set; } =
-        "https://gitlab.com/NoSoyManiac/mipal2027/-/raw/main/";
-
-    /// <summary>
-    /// URLs de key.json firmadas separadas por coma o salto de línea.
-    /// </summary>
-    public string KeyUrls { get; set; } =
-        "https://gitlab.com/NoSoyManiac/nebula-kodi-addon/-/raw/keys/key.json";
 
     /// <summary>
     /// Tamaño de lectura/streaming en KB.

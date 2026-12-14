@@ -20,6 +20,14 @@ namespace Nebula.Jellyfin.Plugin.Sync;
 public sealed partial class NebulaCatalogSyncService
 {
     private const string DefaultArchiveUrl = "https://gitlab.com/NoSoyManiac/mipal2027/-/archive/main/mipal2027-main.tar.gz";
+    private static readonly string[] DefaultKeyUrls =
+    {
+        "https://gitlab.com/NoSoyManiac/nebula-kodi-addon/-/raw/keys/key.json",
+    };
+    private static readonly string[] DefaultMirrorUrls =
+    {
+        "https://gitlab.com/NoSoyManiac/mipal2027/-/raw/main/",
+    };
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly NebulaStrmExporter _strmExporter;
     private readonly ILogger<NebulaCatalogSyncService> _logger;
@@ -65,33 +73,22 @@ public sealed partial class NebulaCatalogSyncService
             var previous = ReadMeta(dbPath);
             var http = _httpClientFactory.CreateClient("NebulaSync");
 
-            var keyUrls = SplitUrls(config.KeyUrls, "https://gitlab.com/NoSoyManiac/nebula-kodi-addon/-/raw/keys/key.json");
-            var mirrorUrls = SplitUrls(config.MirrorUrls, "https://gitlab.com/NoSoyManiac/mipal2027/-/raw/main/");
-
             progress?.Report(5);
 
-            var manualCode = NebulaCrypto.NormalizeCode(config.DailyCodeOverride);
-            var code = string.Empty;
-            if (!string.IsNullOrEmpty(manualCode))
+            string code;
+            try
             {
-                code = manualCode;
+                code = await FetchDailyCodeAsync(http, DefaultKeyUrls, cancellationToken).ConfigureAwait(false);
             }
-            else
+            catch (Exception ex) when (previous.TryGetValue("nbx_code", out var saved) && !string.IsNullOrWhiteSpace(saved))
             {
-                try
-                {
-                    code = await FetchDailyCodeAsync(http, keyUrls, cancellationToken).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (previous.TryGetValue("nbx_code", out var saved) && !string.IsNullOrWhiteSpace(saved))
-                {
-                    _logger.LogWarning(ex, "No se pudo obtener la clave diaria nueva; usando la última guardada.");
-                    code = NebulaCrypto.NormalizeCode(saved);
-                }
+                _logger.LogWarning(ex, "No se pudo obtener la clave diaria nueva; usando la última guardada.");
+                code = NebulaCrypto.NormalizeCode(saved);
             }
 
             progress?.Report(15);
 
-            var mirrors = mirrorUrls.Select(EnsureTrailingSlash).ToList();
+            var mirrors = DefaultMirrorUrls.Select(EnsureTrailingSlash).ToList();
             var objectsDir = Path.Combine(cachePath, "o");
             Directory.CreateDirectory(objectsDir);
 
@@ -100,10 +97,10 @@ public sealed partial class NebulaCatalogSyncService
             {
                 manifest = await ReadManifestAsync(http, mirrors, code, cancellationToken).ConfigureAwait(false);
             }
-            catch (InvalidOperationException ex) when (string.IsNullOrEmpty(manualCode) && ex.Message.Contains("código no válido", StringComparison.OrdinalIgnoreCase))
+            catch (InvalidOperationException ex) when (ex.Message.Contains("no válido o revocado", StringComparison.OrdinalIgnoreCase))
             {
                 _logger.LogInformation("La clave guardada expiró; obteniendo clave diaria actualizada...");
-                code = await FetchDailyCodeAsync(http, keyUrls, cancellationToken).ConfigureAwait(false);
+                code = await FetchDailyCodeAsync(http, DefaultKeyUrls, cancellationToken).ConfigureAwait(false);
                 manifest = await ReadManifestAsync(http, mirrors, code, cancellationToken).ConfigureAwait(false);
             }
 
@@ -985,15 +982,6 @@ public sealed partial class NebulaCatalogSyncService
         var temp = $"{path}.tmp.{Environment.ProcessId}.{Guid.NewGuid():N}";
         File.WriteAllBytes(temp, data);
         File.Move(temp, path, overwrite: true);
-    }
-
-    private static List<string> SplitUrls(string? raw, string fallback)
-    {
-        var source = string.IsNullOrWhiteSpace(raw) ? fallback : raw;
-        return source
-            .Split(new[] { ',', '\n', '\r', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
     }
 
     private static string EnsureTrailingSlash(string url) => url.EndsWith('/') ? url : url + "/";

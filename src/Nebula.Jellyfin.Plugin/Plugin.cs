@@ -27,7 +27,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override Guid Id => PluginGuid;
 
     public override string Description =>
-        "Catálogo Nebula integrado para Jellyfin: sincronización cifrada, exportación .strm y proxy Real-Debrid / 1fichier.";
+        "Catálogo Nebula plug & play para Jellyfin con exportación .strm y reproducción mediante Real-Debrid / 1fichier.";
 
     public string ResolveDatabasePath()
     {

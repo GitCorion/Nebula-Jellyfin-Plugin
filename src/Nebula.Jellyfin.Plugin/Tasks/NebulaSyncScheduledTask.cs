@@ -32,7 +32,7 @@ public sealed class NebulaSyncScheduledTask : IScheduledTask
 
     public string Key => "NebulaCatalogSync";
 
-    public string Description => "Descarga el índice cifrado de Nebula, actualiza SQLite, genera los .strm y refresca bibliotecas.";
+    public string Description => "Sincroniza el catálogo Nebula, actualiza los archivos .strm y refresca las bibliotecas.";
 
     public string Category => "Nebula";
 
