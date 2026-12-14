@@ -2,12 +2,11 @@
 
 <p align="center"><img src="assets/nebula-logo.png" width="420" alt="Nebula Hub"></p>
 
-Plugin nativo para Jellyfin (`12.4+`, `.NET 10`) que integra el catálogo **Nebula** de forma plug & play directamente dentro de Jellyfin:
+Plugin para Jellyfin (`12.4+`, `.NET 10`) que integra el catálogo **Nebula** en tus bibliotecas:
 
 - **Sincronización automática**: mantiene el catálogo actualizado mediante una tarea programada en Jellyfin o bajo demanda desde el panel del plugin.
 - **Exportación `.strm` incremental**: organiza `movies/` y `tvshows/` con agrupación de versiones alternativas por calidad e idioma, limpia archivos huérfanos y refresca las bibliotecas al finalizar.
-- **Reproducción integrada**: resuelve enlaces con **Real-Debrid** y/o **1fichier** (con caché integrada y cambio automático entre mirrors), en modo **Stream Proxy** (recomendado: todo el tráfico hacia el proveedor sale desde la IP del servidor) o **Redirección 302**.
-- **Plug & Play**: no requiere servicios externos ni configuración manual de claves del catálogo.
+- **Reproducción integrada**: resuelve enlaces con **Real-Debrid** y/o **1fichier** con caché y respaldo automático entre mirrors, en modo **Stream Proxy** (todo el tráfico sale desde la IP del servidor) o **Redirección 302**.
 
 ## Instalación
 
