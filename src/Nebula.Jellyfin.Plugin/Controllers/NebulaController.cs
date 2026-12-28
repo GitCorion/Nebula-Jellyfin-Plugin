@@ -49,6 +49,7 @@ public sealed class NebulaController : ControllerBase
     private readonly NebulaResolverService _resolver;
     private readonly NebulaCatalogSyncService _syncService;
     private readonly ILibraryManager _libraryManager;
+    private readonly ILibraryMonitor _libraryMonitor;
     private readonly IServerApplicationHost _applicationHost;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<NebulaController> _logger;
@@ -57,6 +58,7 @@ public sealed class NebulaController : ControllerBase
         NebulaResolverService resolver,
         NebulaCatalogSyncService syncService,
         ILibraryManager libraryManager,
+        ILibraryMonitor libraryMonitor,
         IServerApplicationHost applicationHost,
         IHttpClientFactory httpClientFactory,
         ILogger<NebulaController> logger)
@@ -64,6 +66,7 @@ public sealed class NebulaController : ControllerBase
         _resolver = resolver;
         _syncService = syncService;
         _libraryManager = libraryManager;
+        _libraryMonitor = libraryMonitor;
         _applicationHost = applicationHost;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
@@ -134,7 +137,12 @@ public sealed class NebulaController : ControllerBase
 
             if (result.Changed && cfg.RefreshLibraryAfterSync)
             {
-                _libraryManager.QueueLibraryScan();
+                NebulaLibraryNotifier.NotifyChangedPaths(
+                    _libraryManager,
+                    _libraryMonitor,
+                    plugin.ResolveStrmOutputPath(),
+                    result.ExportSummary,
+                    _logger);
             }
 
             return Ok(result);

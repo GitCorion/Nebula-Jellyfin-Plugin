@@ -13,17 +13,20 @@ public sealed class NebulaSyncScheduledTask : IScheduledTask
 {
     private readonly NebulaCatalogSyncService _syncService;
     private readonly ILibraryManager _libraryManager;
+    private readonly ILibraryMonitor _libraryMonitor;
     private readonly IServerApplicationHost _applicationHost;
     private readonly ILogger<NebulaSyncScheduledTask> _logger;
 
     public NebulaSyncScheduledTask(
         NebulaCatalogSyncService syncService,
         ILibraryManager libraryManager,
+        ILibraryMonitor libraryMonitor,
         IServerApplicationHost applicationHost,
         ILogger<NebulaSyncScheduledTask> logger)
     {
         _syncService = syncService;
         _libraryManager = libraryManager;
+        _libraryMonitor = libraryMonitor;
         _applicationHost = applicationHost;
         _logger = logger;
     }
@@ -32,7 +35,7 @@ public sealed class NebulaSyncScheduledTask : IScheduledTask
 
     public string Key => "NebulaCatalogSync";
 
-    public string Description => "Sincroniza el catálogo Nebula, actualiza los archivos .strm y refresca las bibliotecas.";
+    public string Description => "Sincroniza el catálogo Nebula, actualiza los archivos .strm y notifica a Jellyfin solo las rutas modificadas.";
 
     public string Category => "Nebula";
 
@@ -54,8 +57,12 @@ public sealed class NebulaSyncScheduledTask : IScheduledTask
 
         if (result.Changed && cfg.RefreshLibraryAfterSync)
         {
-            _logger.LogInformation("Lanzando escaneo de biblioteca en Jellyfin tras actualización Nebula.");
-            _libraryManager.QueueLibraryScan();
+            NebulaLibraryNotifier.NotifyChangedPaths(
+                _libraryManager,
+                _libraryMonitor,
+                plugin.ResolveStrmOutputPath(),
+                result.ExportSummary,
+                _logger);
         }
     }
 

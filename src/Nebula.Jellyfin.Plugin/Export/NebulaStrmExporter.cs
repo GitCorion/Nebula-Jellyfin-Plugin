@@ -44,7 +44,8 @@ public sealed partial class NebulaStrmExporter
         [property: JsonPropertyName("newFiles")] int NewFiles,
         [property: JsonPropertyName("updatedFiles")] int UpdatedFiles,
         [property: JsonPropertyName("unchangedFiles")] int UnchangedFiles,
-        [property: JsonPropertyName("deletedOrphans")] int DeletedOrphans);
+        [property: JsonPropertyName("deletedOrphans")] int DeletedOrphans,
+        [property: JsonIgnore] IReadOnlyList<string>? ChangedPaths = null);
 
     public ExportSummary Export(
         string dbPath,
@@ -70,27 +71,28 @@ public sealed partial class NebulaStrmExporter
         conn.Open();
 
         var validPaths = new HashSet<string>(StringComparer.Ordinal);
+        var changedPaths = new List<string>();
         int newFiles = 0, updatedFiles = 0, unchangedFiles = 0;
 
         var (mCount, mVer, mNew, mUpd, mUnch) = ExportMovies(
-            conn, moviesDir, proxyBaseUrl, prefer, qualityFilter, audioFilter, maxMirrors, validPaths, ct);
+            conn, moviesDir, proxyBaseUrl, prefer, qualityFilter, audioFilter, maxMirrors, validPaths, changedPaths, ct);
         newFiles += mNew;
         updatedFiles += mUpd;
         unchangedFiles += mUnch;
 
         var (sCount, eCount, eVer, sNew, sUpd, sUnch) = ExportSeries(
-            conn, tvDir, proxyBaseUrl, prefer, qualityFilter, audioFilter, maxMirrors, validPaths, ct);
+            conn, tvDir, proxyBaseUrl, prefer, qualityFilter, audioFilter, maxMirrors, validPaths, changedPaths, ct);
         newFiles += sNew;
         updatedFiles += sUpd;
         unchangedFiles += sUnch;
 
-        var deleted = DeleteOrphans(moviesDir, validPaths) + DeleteOrphans(tvDir, validPaths);
+        var deleted = DeleteOrphans(moviesDir, validPaths, changedPaths) + DeleteOrphans(tvDir, validPaths, changedPaths);
 
         _logger.LogInformation(
             "Exportación .strm completa: {Movies} películas ({MVer} versiones), {Series} series/{Eps} episodios ({EVer} versiones). Nuevos={New}, Actualizados={Upd}, Sin cambios={Unch}, Huérfanos eliminados={Del}",
             mCount, mVer, sCount, eCount, eVer, newFiles, updatedFiles, unchangedFiles, deleted);
 
-        return new ExportSummary(mCount, mVer, sCount, eCount, eVer, newFiles, updatedFiles, unchangedFiles, deleted);
+        return new ExportSummary(mCount, mVer, sCount, eCount, eVer, newFiles, updatedFiles, unchangedFiles, deleted, changedPaths);
     }
 
     public static string SafeName(string? value, int maxLen = 180)
@@ -203,6 +205,7 @@ public sealed partial class NebulaStrmExporter
         string? audioFilter,
         int maxMirrors,
         HashSet<string> validPaths,
+        List<string> changedPaths,
         CancellationToken ct)
     {
         var movies = new Dictionary<(long Tmdb, string Title, string Fecha), VersionGroup>();
@@ -269,15 +272,19 @@ public sealed partial class NebulaStrmExporter
                 var fileName = vkey == preferred
                     ? $"{folderName}.strm"
                     : $"{folderName} - {SafeName(vkey, 60)}.strm";
-                var path = Path.Combine(folder, fileName);
-                validPaths.Add(Path.GetFullPath(path));
+                var fullPath = Path.GetFullPath(Path.Combine(folder, fileName));
+                validPaths.Add(fullPath);
 
                 var linkSet = new HashSet<string>(links, StringComparer.Ordinal);
                 var combined = links.Concat(allLinks.Where(l => !linkSet.Contains(l))).ToList();
                 var url = BuildStrmUrl(combined, proxyBaseUrl, maxMirrors);
 
-                var status = WriteStrm(path, url, group.MaxUpdated[vkey]);
-                if (status == WriteState.New) nCount++;
+                var status = WriteStrm(fullPath, url, group.MaxUpdated[vkey]);
+                if (status == WriteState.New)
+                {
+                    nCount++;
+                    changedPaths.Add(fullPath);
+                }
                 else if (status == WriteState.Updated) uCount++;
                 else uncCount++;
                 vCount++;
@@ -298,6 +305,7 @@ public sealed partial class NebulaStrmExporter
         string? audioFilter,
         int maxMirrors,
         HashSet<string> validPaths,
+        List<string> changedPaths,
         CancellationToken ct)
     {
         var shows = new Dictionary<(long Tmdb, string Title, string Fecha), Dictionary<(int Season, int Episode), VersionGroup>>();
@@ -381,15 +389,19 @@ public sealed partial class NebulaStrmExporter
                     var fileName = vkey == preferred
                         ? $"{baseName}.strm"
                         : $"{baseName} - {SafeName(vkey, 60)}.strm";
-                    var path = Path.Combine(outRoot, showDir, seasonDir, fileName);
-                    validPaths.Add(Path.GetFullPath(path));
+                    var fullPath = Path.GetFullPath(Path.Combine(outRoot, showDir, seasonDir, fileName));
+                    validPaths.Add(fullPath);
 
                     var linkSet = new HashSet<string>(links, StringComparer.Ordinal);
                     var combined = links.Concat(allLinks.Where(l => !linkSet.Contains(l))).ToList();
                     var url = BuildStrmUrl(combined, proxyBaseUrl, maxMirrors);
 
-                    var status = WriteStrm(path, url, group.MaxUpdated[vkey]);
-                    if (status == WriteState.New) nCount++;
+                    var status = WriteStrm(fullPath, url, group.MaxUpdated[vkey]);
+                    if (status == WriteState.New)
+                    {
+                        nCount++;
+                        changedPaths.Add(fullPath);
+                    }
                     else if (status == WriteState.Updated) uCount++;
                     else uncCount++;
                     vCount++;
@@ -408,7 +420,6 @@ public sealed partial class NebulaStrmExporter
 
     private static WriteState WriteStrm(string path, string url, DateTime? mtimeUtc)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var content = url + "\n";
 
         if (File.Exists(path))
@@ -431,6 +442,7 @@ public sealed partial class NebulaStrmExporter
             return WriteState.Updated;
         }
 
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content, Encoding.UTF8);
         if (mtimeUtc.HasValue)
         {
@@ -440,22 +452,26 @@ public sealed partial class NebulaStrmExporter
         return WriteState.New;
     }
 
-    private static int DeleteOrphans(string rootDir, HashSet<string> validPaths)
+    private static int DeleteOrphans(string rootDir, HashSet<string> validPaths, List<string> changedPaths)
     {
         if (!Directory.Exists(rootDir))
         {
             return 0;
         }
 
+        var fullRoot = Path.GetFullPath(rootDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var deleted = 0;
         foreach (var file in Directory.EnumerateFiles(rootDir, "*.strm", SearchOption.AllDirectories))
         {
-            if (!validPaths.Contains(Path.GetFullPath(file)))
+            var fullFile = Path.GetFullPath(file);
+            if (!validPaths.Contains(fullFile))
             {
                 try
                 {
-                    File.Delete(file);
+                    File.Delete(fullFile);
                     deleted++;
+                    changedPaths.Add(fullFile);
+                    CleanupEmptyParentDirs(Path.GetDirectoryName(fullFile), fullRoot);
                 }
                 catch (IOException)
                 {
@@ -464,6 +480,34 @@ public sealed partial class NebulaStrmExporter
         }
 
         return deleted;
+    }
+
+    private static void CleanupEmptyParentDirs(string? dir, string stopAtRoot)
+    {
+        while (!string.IsNullOrEmpty(dir))
+        {
+            var fullDir = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(fullDir, stopAtRoot, StringComparison.Ordinal)
+                || !fullDir.StartsWith(stopAtRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            try
+            {
+                if (Directory.EnumerateFileSystemEntries(fullDir).Any())
+                {
+                    break;
+                }
+
+                Directory.Delete(fullDir);
+                dir = Path.GetDirectoryName(fullDir);
+            }
+            catch (IOException)
+            {
+                break;
+            }
+        }
     }
 
     private static bool PassesFilter(string quality, string audio, string? qualityFilter, string? audioFilter)

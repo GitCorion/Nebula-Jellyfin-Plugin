@@ -87,6 +87,9 @@ public class MappingAndExporterTests : IDisposable
         Assert.Equal(3, summary.NewFiles);
         Assert.Equal(1, summary.DeletedOrphans);
         Assert.False(File.Exists(orphan));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(orphan)!));
+        Assert.NotNull(summary.ChangedPaths);
+        Assert.Equal(4, summary.ChangedPaths!.Count);
 
         var mainMovieStrm = Path.Combine(outDir, "movies", "Fight Club (1999)", "Fight Club (1999).strm");
         var altMovieStrm = Path.Combine(outDir, "movies", "Fight Club (1999)", "Fight Club (1999) - 4K HDR ENG.strm");
@@ -101,10 +104,96 @@ public class MappingAndExporterTests : IDisposable
         Assert.Contains(Uri.EscapeDataString("nebula://movie1080id"), mainUrl);
         Assert.Contains(Uri.EscapeDataString("https://1fichier.com/?movie4k"), mainUrl);
 
-        // Segunda pasada sin cambios -> UnchangedFiles == 3
+        // Segunda pasada sin cambios -> UnchangedFiles == 3 y ChangedPaths vacío
         var second = exporter.Export(dbPath, outDir, "http://127.0.0.1:8096", prefer: "1080p ESP", maxMirrors: 8);
         Assert.Equal(0, second.NewFiles);
         Assert.Equal(0, second.UpdatedFiles);
         Assert.Equal(3, second.UnchangedFiles);
+        Assert.Empty(second.ChangedPaths!);
+
+        // Actualización de contenido in-place (cambio de baseUrl) -> UpdatedFiles == 3, ChangedPaths vacío
+        var updated = exporter.Export(dbPath, outDir, "http://127.0.0.1:8086", prefer: "1080p ESP", maxMirrors: 8);
+        Assert.Equal(0, updated.NewFiles);
+        Assert.Equal(3, updated.UpdatedFiles);
+        Assert.Equal(0, updated.DeletedOrphans);
+        Assert.Empty(updated.ChangedPaths!);
+    }
+
+    [Fact]
+    public void CollectRefreshTargets_NotifiesOnlySpecificFoldersAndCollapsesNewRoots()
+    {
+        var outRoot = Path.Combine(_tempDir, "nebula");
+        var moviesRoot = Path.Combine(outRoot, "movies");
+        var tvRoot = Path.Combine(outRoot, "tvshows");
+
+        var existingShow = Path.Combine(tvRoot, "Breaking Bad (2008)");
+        var existingSeason = Path.Combine(existingShow, "Season 01");
+        var newSeason = Path.Combine(existingShow, "Season 02");
+        var newShowSeason = Path.Combine(tvRoot, "New Show (2026)", "Season 01");
+        var newMovieDir = Path.Combine(moviesRoot, "New Movie (2026)");
+        var deletedMovieDir = Path.Combine(moviesRoot, "Deleted Movie (2020)");
+
+        var existingInDiskAndDb = new HashSet<string>(StringComparer.Ordinal)
+        {
+            moviesRoot,
+            tvRoot,
+            existingShow,
+            existingSeason,
+        };
+        var existingOnDiskOnly = new HashSet<string>(existingInDiskAndDb, StringComparer.Ordinal)
+        {
+            newSeason,
+            newShowSeason,
+            newMovieDir,
+        };
+
+        var changed = new[]
+        {
+            Path.Combine(existingSeason, "Breaking Bad - S01E02.strm"),
+            Path.Combine(existingSeason, "Breaking Bad - S01E03.strm"),
+            Path.Combine(newSeason, "Breaking Bad - S02E01.strm"),
+            Path.Combine(newMovieDir, "New Movie (2026).strm"),
+            Path.Combine(deletedMovieDir, "Deleted Movie (2020).strm"),
+        };
+
+        var targets = NebulaLibraryNotifier.CollectRefreshTargets(
+            outRoot,
+            changed,
+            folderExistsInLibrary: existingInDiskAndDb.Contains,
+            directoryExistsOnDisk: existingOnDiskOnly.Contains);
+
+        // existingSeason ya existe -> se notifica solo Season 01;
+        // newSeason no existe aún en Jellyfin -> sube a existingShow;
+        // newMovieDir y deletedMovieDir -> suben a moviesRoot deduplicado a 1 entrada.
+        Assert.Equal(
+            new[] { moviesRoot, existingShow, existingSeason },
+            targets);
+    }
+
+    [Fact]
+    public void CollectRefreshTargets_CollapsesManyGranularFoldersToRoot()
+    {
+        var outRoot = Path.Combine(_tempDir, "nebula");
+        var tvRoot = Path.Combine(outRoot, "tvshows");
+        var show1 = Path.Combine(tvRoot, "Show 1 (2020)");
+        var show2 = Path.Combine(tvRoot, "Show 2 (2021)");
+        var show3 = Path.Combine(tvRoot, "Show 3 (2022)");
+
+        var known = new HashSet<string>(StringComparer.Ordinal) { tvRoot, show1, show2, show3 };
+        var changed = new[]
+        {
+            Path.Combine(show1, "Season 01", "Show 1 - S01E01.strm"),
+            Path.Combine(show2, "Season 01", "Show 2 - S01E01.strm"),
+            Path.Combine(show3, "Season 01", "Show 3 - S01E01.strm"),
+        };
+
+        var targets = NebulaLibraryNotifier.CollectRefreshTargets(
+            outRoot,
+            changed,
+            folderExistsInLibrary: known.Contains,
+            directoryExistsOnDisk: known.Contains,
+            maxGranularPerRoot: 2);
+
+        Assert.Equal(new[] { tvRoot }, targets);
     }
 }
